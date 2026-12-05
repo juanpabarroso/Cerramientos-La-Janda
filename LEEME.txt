@@ -1,0 +1,9 @@
+V24 — candidata a producción. Base V23, recursos extraídos sin recomprimir para preservar calidad.
+Subir index.html, carpetas empresa, servicios, materiales, legal, assets y robots.txt y .htaccess a la raíz del hosting. No publicar el script de configuración ni este documento.
+Antes de publicar: ejecutar python configurar-dominio.py https://DOMINIO-REAL (una sola vez); completar aviso legal con NIF, registro y tratamiento de datos; confirmar derechos de material y configuración HTTPS.
+El mapa requiere activación expresa en producción. La demo conserva el mapa original y navegación por fragmentos.
+Pruebas realizadas: sintaxis JS con Node, existencia de recursos, lectura de metadatos de vídeo con ffprobe. No se ha certificado Lighthouse, Safari/iPhone, enlaces externos ni equivalencia visual: Chromium no completó la prueba.
+CSS original conservado para evitar regresiones; no se ha eliminado toda regla histórica. Los vídeos mantienen su peso original; la carga inicial ya no incluye sus bytes incrustados.
+78213e0af77631cd.mp4: [{'codec_name': 'h264', 'width': 848, 'height': 480}, {'codec_name': 'aac'}]
+cc381e8b0f074653.mp4: [{'codec_name': 'h264', 'width': 1920, 'height': 1080}]
+98896e7f7da566e4.mp4: [{'codec_name': 'h264', 'width': 1280, 'height': 720}, {'codec_name': 'aac'}]
