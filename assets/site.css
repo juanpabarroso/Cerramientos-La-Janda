@@ -102,3 +102,5 @@ body>header .header-actions{display:flex;align-items:center;gap:14px;flex-shrink
 .moron-gallery #sv-dots button:focus-visible{outline-offset:-2px}
 @media(pointer:coarse){.moron-gallery .sv-reel-controls button{min-width:44px;min-height:44px}body>header .header-instagram{min-width:44px;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.sv-reel img{animation:none}}
+
+.map-choice{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.map-consent .map-choice button{font:inherit;min-height:44px;padding:10px 14px;border:1px solid currentColor;border-radius:4px;background:#f5f2e9;color:#11271e;cursor:pointer}.cookie-settings{font:inherit;color:inherit;background:transparent;border:0;text-decoration:underline;cursor:pointer;padding:6px}.legal-copy{max-width:850px;margin:auto;padding:40px 24px;line-height:1.75}.legal-copy h2{margin-top:2rem}.legal-copy a{overflow-wrap:anywhere;text-decoration:underline}.legal-copy nav{display:flex;flex-wrap:wrap;gap:16px}.legal-copy h1{font-size:clamp(2rem,5vw,3rem)}
