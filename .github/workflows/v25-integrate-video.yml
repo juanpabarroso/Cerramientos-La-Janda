@@ -1,0 +1,51 @@
+name: V25 video integration
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-integrate-video.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v25-optimizacion
+      - uses: actions/download-artifact@v4
+        with:
+          name: v25-video-candidates
+          run-id: 48193292725
+          github-token: ${{ github.token }}
+          path: candidates
+      - name: Apply objective quality gate
+        run: |
+          python - <<'PY'
+          import json,re,shutil
+          from pathlib import Path
+          js=Path('assets/site.js')
+          s=js.read_text()
+          for p in Path('candidates').rglob('*-crf22.mp4'):
+              stem=p.name.replace('-crf22.mp4','')
+              orig=Path('assets')/(stem+'.mp4')
+              a=json.loads((p.parent/(stem+'-original.json')).read_text())
+              b=json.loads((p.parent/(stem+'-candidate.json')).read_text())
+              av=next(x for x in a['streams'] if x['codec_type']=='video')
+              bv=next(x for x in b['streams'] if x['codec_type']=='video')
+              scores=re.findall(r'All:([0-9.]+)',(p.parent/(stem+'-ssim.txt')).read_text())
+              score=float(scores[-1]) if scores else 0
+              ok=(p.stat().st_size<orig.stat().st_size*.85 and score>=.98 and (av['width'],av['height'])==(bv['width'],bv['height']) and abs(float(a['format']['duration'])-float(b['format']['duration']))<.1 and sum(x['codec_type']=='audio' for x in a['streams'])==sum(x['codec_type']=='audio' for x in b['streams']))
+              print(stem,score,ok)
+              if ok:
+                  dest=Path('assets')/p.name
+                  shutil.copyfile(p,dest)
+                  s=s.replace(str(orig),str(dest))
+          js.write_text(s)
+          PY
+          node --check assets/site.js
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/
+          git diff --cached --quiet || (git commit -m "V25: integrate quality-gated video candidates" && git push origin HEAD:v25-optimizacion)
