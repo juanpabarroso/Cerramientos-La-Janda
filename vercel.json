@@ -16,7 +16,7 @@
       ]
     },
     {
-      "source": "/assets/:file([a-f0-9]{16}(-[0-9]+w|-crf22)?\\.(webp|png|jpg|mp4))",
+      "source": "/assets/:file([a-f0-9]{16}(?:-[0-9]+w|-crf22)?\\.(?:webp|png|jpg|mp4))",
       "headers": [
         {
           "key": "Cache-Control",
@@ -30,6 +30,15 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/assets/:file(site\\.css|site\\.js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     }
