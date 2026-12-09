@@ -1,0 +1,55 @@
+name: V25 integrate galleries
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-integrate-galleries.yml']
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v25-optimizacion
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==11.3.0
+      - run: python scripts/prepare_media.py
+      - name: Integrate gallery variants
+        run: |
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          rows=json.loads(Path('media-report.json').read_text())
+          variants={}
+          for r in rows:
+              if r['bytes'] < r['original_bytes']*.85 and r['width']<=1600:
+                  variants.setdefault(r['original'],[]).append(r)
+          p=Path('assets/site.js')
+          s=p.read_text()
+          helper='const v25Variants='+json.dumps({k:', '.join(r['variant']+' '+str(r['width'])+'w' for r in v) for k,v in variants.items()},separators=(',',':'))+';function v25Image(im,src,sizes){im.sizes=sizes;if(v25Variants[src])im.srcset=v25Variants[src];else im.removeAttribute("srcset");im.src=src;}\n'
+          assert "im.src=asset(p[2]);" in s
+          s=s.replace("im.src=asset(p[2]);","v25Image(im,asset(p[2]),'(max-width: 850px) 95vw, 45vw');")
+          s=s.replace("q('#sv-reel-img').src=photos[ri];","v25Image(q('#sv-reel-img'),photos[ri],'(max-width: 1024px) 95vw, 45vw');")
+          s=s.replace("b.onclick=()=>open(im.src,p[0]);","b.onclick=()=>open(asset(p[2]),p[0]);")
+          p.write_text(helper+s)
+          p=Path('servicios/index.html')
+          s=p.read_text()
+          src='assets/e433315d4642e347.webp'
+          ss=', '.join(r['variant']+' '+str(r['width'])+'w' for r in variants[src])
+          s,n=re.subn(r'<img(?=[^>]*id="sv-reel-img")[^>]*>',lambda m:m.group()[:-2]+' src="'+src+'" srcset="'+ss+'" sizes="(max-width: 1024px) 95vw, 45vw"/>',s,count=1)
+          assert n==1
+          p.write_text(s)
+          keep={r['variant'] for v in variants.values() for r in v}
+          for p in Path('assets').glob('*w.webp'):
+              if str(p) not in keep and not any(str(p) in h.read_text() for h in [Path('index.html'),*Path('.').glob('*/index.html')]): p.unlink()
+          PY
+          node --check assets/site.js
+      - name: Commit preview changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/*.webp assets/site.js servicios/index.html
+          git diff --cached --quiet || (git commit -m "V25: responsive galleries and initial Moron image" && git push origin HEAD:v25-optimizacion)
