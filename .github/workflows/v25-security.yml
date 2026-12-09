@@ -24,13 +24,15 @@ jobs:
           sudo chmod -R a+rX /var/www/v25
           printf 'test only' | sudo tee /var/www/v25/probe.sql /var/www/v25/probe.php /var/www/v25/.env >/dev/null
           sudo mkdir -p /var/www/v25/probe-directory
-          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost -keyout /tmp/v25.key -out /tmp/v25.crt
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost -keyout /etc/ssl/private/v25-test.key -out /etc/ssl/certs/v25-test.crt
+          sudo chmod 600 /etc/ssl/private/v25-test.key
+          sudo chmod 644 /etc/ssl/certs/v25-test.crt
           sudo tee /etc/apache2/sites-available/v25.conf >/dev/null <<'CONF'
           <VirtualHost *:8443>
             DocumentRoot /var/www/v25
             SSLEngine on
-            SSLCertificateFile /tmp/v25.crt
-            SSLCertificateKeyFile /tmp/v25.key
+            SSLCertificateFile /etc/ssl/certs/v25-test.crt
+            SSLCertificateKeyFile /etc/ssl/private/v25-test.key
             <Directory /var/www/v25>
               AllowOverride All
               Require all granted
