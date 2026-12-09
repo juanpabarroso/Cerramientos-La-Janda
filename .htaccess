@@ -2,7 +2,10 @@ Options -Indexes
 <IfModule mod_headers.c>
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
-Header always set X-Frame-Options "SAMEORIGIN"
+Header always set X-Frame-Options "DENY"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-src https://maps.google.com https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+Header always set Strict-Transport-Security "max-age=86400" "expr=%{HTTPS} == 'on'"
 <FilesMatch "\.(webp|png|jpg|jpeg|mp4)$">
 Header set Cache-Control "public, max-age=604800"
 </FilesMatch>
@@ -16,3 +19,7 @@ Header set Cache-Control "public, max-age=0, must-revalidate"
 <IfModule mod_deflate.c>
 AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/javascript application/xml application/json image/svg+xml
 </IfModule>
+
+<FilesMatch "(^\.|\.(?:bak|sql|log|env|ini|zip|php[0-9]?|phtml)$)">
+Require all denied
+</FilesMatch>
