@@ -1,0 +1,32 @@
+name: V25 video candidates
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-video.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  encode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Encode and measure candidates
+        run: |
+          mkdir -p video-candidates
+          for src in assets/*.mp4; do
+            name=$(basename "$src" .mp4)
+            out="video-candidates/$name-crf22.mp4"
+            ffmpeg -nostdin -v error -i "$src" -map 0:v:0 -map '0:a?' -c:v libx264 -preset slow -crf 22 -pix_fmt yuv420p -c:a copy -movflags +faststart "$out"
+            ffprobe -v error -show_streams -show_format -of json "$src" > "video-candidates/$name-original.json"
+            ffprobe -v error -show_streams -show_format -of json "$out" > "video-candidates/$name-candidate.json"
+            ffmpeg -nostdin -v error -i "$out" -f null -
+            ffmpeg -nostdin -i "$src" -i "$out" -lavfi ssim -an -f null - 2> "video-candidates/$name-ssim.txt"
+            stat -c '%n %s' "$src" "$out"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v25-video-candidates
+          path: video-candidates/
+          retention-days: 7
