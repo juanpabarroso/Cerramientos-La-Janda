@@ -24,14 +24,14 @@ jobs:
                   if not Path(asset).is_file(): missing.add(asset)
           assert not missing, sorted(missing)
           ET.parse('sitemap.xml')
-          with zipfile.ZipFile('V25-preview.zip','w',zipfile.ZIP_DEFLATED) as z:
-              for p in pages+[Path('robots.txt'),Path('sitemap.xml'),*Path('assets').rglob('*')]:
+          with zipfile.ZipFile('V25-production-candidate.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in pages+[Path('robots.txt'),Path('sitemap.xml'),Path('.htaccess'),*Path('assets').rglob('*')]:
                   if p.is_file(): z.write(p,str(p))
               z.writestr('ABRIR-V25.txt','Para navegar correctamente, ejecuta python -m http.server 8000 en esta carpeta y abre http://localhost:8000/ en el navegador.')
-          print('Preview ZIP bytes:',Path('V25-preview.zip').stat().st_size)
+          print('Preview ZIP bytes:',Path('V25-production-candidate.zip').stat().st_size)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Cerramientos-La-Janda-V25-preview
-          path: V25-preview.zip
+          name: Cerramientos-La-Janda-V25-production-candidate
+          path: V25-production-candidate.zip
           retention-days: 14
