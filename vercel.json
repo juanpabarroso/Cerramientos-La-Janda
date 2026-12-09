@@ -7,6 +7,12 @@
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow, noarchive"
         }
+      ],
+      "missing": [
+        {
+          "type": "host",
+          "value": "www.cerramientoslajanda.com"
+        }
       ]
     },
     {
@@ -15,6 +21,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/legal/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
         }
       ]
     }
