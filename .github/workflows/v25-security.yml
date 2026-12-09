@@ -1,0 +1,96 @@
+name: V25.1 Apache security verification
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-security.yml','.htaccess','assets/site.js','assets/site.css','**/index.html']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium --with-deps
+      - name: Configure isolated Apache
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2
+          sudo a2enmod headers deflate ssl
+          sudo mkdir -p /var/www/v25
+          sudo cp -a index.html assets empresa servicios materiales legal robots.txt sitemap.xml .htaccess /var/www/v25/
+          sudo chmod -R a+rX /var/www/v25
+          printf 'test only' | sudo tee /var/www/v25/probe.sql /var/www/v25/probe.php /var/www/v25/.env >/dev/null
+          sudo mkdir -p /var/www/v25/probe-directory
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost -keyout /tmp/v25.key -out /tmp/v25.crt
+          sudo tee /etc/apache2/sites-available/v25.conf >/dev/null <<'CONF'
+          Listen 8443
+          <VirtualHost *:8443>
+            DocumentRoot /var/www/v25
+            SSLEngine on
+            SSLCertificateFile /tmp/v25.crt
+            SSLCertificateKeyFile /tmp/v25.key
+            <Directory /var/www/v25>
+              AllowOverride All
+              Require all granted
+            </Directory>
+          </VirtualHost>
+          CONF
+          sudo a2ensite v25
+          sudo apache2ctl configtest
+          sudo systemctl restart apache2
+      - name: Verify headers and access controls
+        run: |
+          set -eu
+          curl -kfsS -D headers.txt https://localhost:8443/ -o /dev/null
+          cat headers.txt
+          for h in content-security-policy strict-transport-security x-frame-options x-content-type-options permissions-policy referrer-policy; do
+            grep -qi "^$h:" headers.txt
+          done
+          for p in probe.sql probe.php .env .htaccess probe-directory/; do
+            code=$(curl -ks -o /dev/null -w '%{http_code}' "https://localhost:8443/$p")
+            echo "$p $code"
+            test "$code" = 403
+          done
+      - name: Browser regression with active CSP
+        run: |
+          cat > security.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:900}});
+              await context.addInitScript(()=>{window.cspErrors=[];document.addEventListener('securitypolicyviolation',e=>window.cspErrors.push({directive:e.violatedDirective,uri:e.blockedURI}));});
+              const page=await context.newPage();
+              const errors=[];
+              page.on('pageerror',e=>errors.push(String(e)));
+              for(const route of ['/','/empresa/','/servicios/','/materiales/','/legal/']){
+                const response=await page.goto('https://localhost:8443'+route,{waitUntil:'domcontentloaded'});
+                assert.equal(response.status(),200);
+                await page.waitForTimeout(1000);
+                assert.deepEqual(await page.evaluate(()=>window.cspErrors),[],route);
+                assert.deepEqual(errors,[]);
+                console.log('CSP page passed',route);
+              }
+              await page.goto('https://localhost:8443/servicios/');
+              await page.locator('#sv-reel-img').scrollIntoViewIfNeeded();
+              await page.waitForFunction(()=>document.querySelector('#sv-reel-img').naturalWidth>0);
+              const old=await page.locator('#sv-count').textContent();
+              await page.locator('#sv-next').click();
+              await page.waitForFunction(old=>document.querySelector('#sv-count').textContent!==old,old);
+              assert.deepEqual(await page.evaluate(()=>window.cspErrors),[]);
+              await page.goto('https://localhost:8443/');
+              await page.route('https://maps.google.com/**',r=>r.fulfill({status:200,body:'Map test stub'}));
+              await page.locator('#load-map').click();
+              await page.waitForTimeout(700);
+              assert.deepEqual(await page.evaluate(()=>window.cspErrors),[]);
+              await page.locator('.cookie-settings').click();
+              assert.equal(await page.locator('#google-map').getAttribute('src'),null);
+              console.log('CSP interaction checks passed');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node security.cjs
