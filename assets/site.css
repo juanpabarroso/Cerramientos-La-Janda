@@ -90,3 +90,7 @@ body>header .header-actions{display:flex;align-items:center;gap:14px;flex-shrink
  .moron-gallery #sv-dots{left:8px;right:8px}
  .location-details a{overflow-wrap:anywhere}
 }
+
+/* V25 visual review: preserve the entire warehouse photo without letterboxing */
+.mat-hero figure{align-self:center;min-width:0;background:transparent}
+.mat-hero figure img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain;background:transparent}
