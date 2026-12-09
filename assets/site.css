@@ -64,3 +64,29 @@ body>header .header-actions{display:flex;align-items:center;gap:14px;flex-shrink
 .moron-gallery #sv-dots button::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:#ffffff80;pointer-events:none}
 .moron-gallery #sv-dots button[aria-current=true]::after{width:19px;border-radius:8px;background:#d7bb88}
 .moron-gallery .sv-reel>#sv-open{clip-path:inset(0 0 30px 0)}
+
+/* V25: portrait and tablet layout; desktop rules remain unchanged */
+@media(max-width:1024px){
+ .company-hero{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:0 0 24px;gap:0;background:#101914}
+ .company-hero video{position:relative;inset:auto;z-index:auto;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#09130e}
+ .company-hero:after{display:none}
+ .company-hero .copy{max-width:none;padding:28px 6%;text-shadow:none}
+ .company-hero .film-note{position:static;padding:0 6%;margin:0}
+ .company-hero .film-control{position:static;align-self:flex-end;margin:0 6% 12px}
+ .moron-split{grid-template-columns:minmax(0,1fr)}
+ .moron-video:not(.expanded):not(:fullscreen) video{flex:none;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+ .moron-gallery{display:flex;flex-direction:column;min-height:0}
+ .moron-gallery .sv-reel{position:relative;inset:auto;aspect-ratio:4/3}
+ .moron-description{position:relative;padding:20px 18px 34px;background:#0b1712}
+ .moron-controls,.meca-bar{flex-wrap:wrap}
+ .moron-controls button,.meca-bar button{min-width:44px;min-height:44px}
+ .sv-detail,.mat-hero>*,.story>*,.v20-restored>*{min-width:0}
+}
+@media(max-width:600px){
+ body>header nav{gap:0 12px}
+ body>header nav a{min-height:44px}
+ body>header .phone{min-height:44px}
+ .company-hero h1{font-size:clamp(32px,8vw,48px)}
+ .moron-gallery #sv-dots{left:8px;right:8px}
+ .location-details a{overflow-wrap:anywhere}
+}
