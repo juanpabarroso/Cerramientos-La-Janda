@@ -1,0 +1,48 @@
+name: V25 comparative performance
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-performance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [inicio, empresa, servicios, materiales]
+        device: [mobile, desktop]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: v25
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: v24
+      - run: npm install --no-save lighthouse
+      - name: Compare both versions
+        env:
+          ROUTE: ${{ matrix.route }}
+          DEVICE: ${{ matrix.device }}
+        run: |
+          python -m http.server 8080 --directory v24 >/tmp/v24.log 2>&1 &
+          python -m http.server 8081 --directory v25 >/tmp/v25.log 2>&1 &
+          mkdir -p reports
+          route="$ROUTE/"
+          if [ "$ROUTE" = inicio ]; then route=""; fi
+          preset=""
+          if [ "$DEVICE" = desktop ]; then preset="--preset=desktop"; fi
+          for version in 24 25; do
+            port=$((8056+version))
+            npx lighthouse "http://localhost:$port/$route" $preset --chrome-flags="--headless --no-sandbox" --output=json --output-path="reports/v$version.json" --quiet
+          done
+          node -e 'for(const v of [24,25]){const r=require("./reports/v"+v+".json");console.log(JSON.stringify({version:v,scores:Object.fromEntries(Object.entries(r.categories).map(([k,x])=>[k,x.score])),metrics:Object.fromEntries(["largest-contentful-paint","total-blocking-time","cumulative-layout-shift","total-byte-weight"].map(k=>[k,r.audits[k]?.numericValue]))}))}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-${{ matrix.route }}-${{ matrix.device }}
+          path: reports/
