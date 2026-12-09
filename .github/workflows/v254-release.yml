@@ -1,0 +1,53 @@
+name: V25.4 incremental release
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['assets/empresa-v252.mp4','.github/workflows/v254-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          echo 'a6cafb3c28bcb78b18a7260c68b7cf42a7f46c9b3d08331cc8c758095bdd1b11  assets/empresa-v252.mp4' | sha256sum -c -
+          node --check assets/site.js
+          ffprobe -v error -show_entries stream=codec_name,profile,pix_fmt,width,height -of json assets/empresa-v252.mp4
+          curl --connect-timeout 15 --max-time 60 -fsSI https://www.cerramientoslajanda.com/assets/empresa-v252.mp4 || true
+          curl --connect-timeout 15 --max-time 60 -fsS -H 'Range: bytes=0-1023' -D - -o /dev/null https://www.cerramientoslajanda.com/assets/empresa-v252.mp4 || true
+      - run: npm install --no-save playwright && npx playwright install chromium webkit firefox --with-deps
+      - run: |
+          python -m http.server 8765 >/tmp/clj-server.log 2>&1 &
+          cat > test-v252.cjs <<'JS'
+          const {chromium,webkit,firefox}=require('playwright');const assert=require('node:assert/strict');
+          (async()=>{for(const engine of [chromium,webkit,firefox]){const b=await engine.launch();try{
+          for(const width of [390,768,1440]){
+            const p=await b.newPage({viewport:{width,height:850}});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.route('**/*',r=>r.request().url().startsWith('http://localhost:8765/')?r.continue():r.abort());
+            for(const route of ['/','/empresa/','/servicios/','/materiales/','/legal/']){
+              await p.goto('http://localhost:8765'+route);
+              assert.equal(await p.locator('.back-top').count(),1);assert.equal(await p.locator('.back-top').isVisible(),true);
+              await p.locator('.back-top').scrollIntoViewIfNeeded();await p.locator('.back-top').click();
+              await p.waitForFunction(()=>scrollY<5);
+              assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+              if(route==='/empresa/'){assert.equal(await p.getByText('Cerramientos La Janda nace en Medina Sidonia',{exact:false}).first().isVisible(),true);await p.waitForFunction(()=>{const v=document.querySelector('#company-film');return v.currentTime>0.1&&!v.paused},{},{timeout:30000});if(width<=1024){const ratio=await p.locator('#historia figure img').evaluate(i=>i.clientWidth/i.clientHeight);assert.ok(Math.abs(ratio-1.5)<0.05)}}
+              if(route==='/servicios/'){await p.locator('#sv-tabs button').nth(4).click();const v=p.locator('#meca-video');await v.scrollIntoViewIfNeeded();await p.waitForFunction(()=>{const v=document.querySelector('#meca-video');return v&&!v.paused&&v.currentTime>0.1},{},{timeout:30000});assert.equal(await v.evaluate(v=>v.muted),true);await p.locator('.mp-play').click();await p.waitForTimeout(500);assert.equal(await v.evaluate(v=>v.paused),true)}
+              console.log('PASS',engine.name(),width,route);
+            }assert.deepEqual(errors,[]);await p.close();
+          }}finally{await b.close()}}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node test-v252.cjs
+      - run: |
+          mkdir -p patch/assets patch/empresa patch/servicios patch/materiales patch/legal
+          cp index.html patch/
+          for d in empresa servicios materiales legal; do cp "$d/index.html" "patch/$d/"; done
+          cp assets/site.js assets/site.css patch/assets/
+          cd patch && zip -q -r ../Cerramientos-La-Janda-V25.4.zip . && cd ..
+          unzip -t Cerramientos-La-Janda-V25.4.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cerramientos-La-Janda-V25.4
+          path: Cerramientos-La-Janda-V25.4.zip
