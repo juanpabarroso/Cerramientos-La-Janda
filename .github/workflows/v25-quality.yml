@@ -34,7 +34,8 @@ jobs:
             const browser=await chromium.launch();
             const report=[];
             for(const width of [${{ matrix.width }}]){
-              const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+              const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
+              const page=await context.newPage();
               await page.route('**/*',r=>r.request().url().startsWith('http://localhost:8080')?r.continue():r.abort());
               for(const route of ['/','/empresa/','/servicios/','/materiales/']){
                 const errors=[];
@@ -55,7 +56,7 @@ jobs:
                 page.off('response',fail);page.off('pageerror',err);
                 }catch(e){report.push({width,route,errors:[String(e)],broken:[],accessibility:[]});fs.writeFileSync('audit/report.json',JSON.stringify(report,null,2));console.error(route,e);page.removeAllListeners('response');page.removeAllListeners('pageerror');}
               }
-              await page.close();
+              await context.close();
             }
             await browser.close();
             fs.writeFileSync('audit/report.json',JSON.stringify(report,null,2));
