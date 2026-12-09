@@ -28,7 +28,7 @@ jobs:
           bad=[x for x in results if not x[1]]
           print('Integrity:',len(results)-len(bad),'/',len(results),'matched')
           for x in bad: print('MISMATCH',x)
-          with urllib.request.urlopen(base,timeout=30) as r:
+          with urllib.request.urlopen(urllib.request.Request(base,headers={'User-Agent':'CLJ deployment audit','Accept-Encoding':'identity'}),timeout=30) as r:
               for h in ['Content-Security-Policy','Strict-Transport-Security','X-Frame-Options','X-Content-Type-Options','Permissions-Policy','Referrer-Policy']:
                   print(h,r.headers.get(h))
                   if not r.headers.get(h): bad.append(h)
