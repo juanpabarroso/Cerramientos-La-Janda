@@ -22,9 +22,9 @@ jobs:
       - run: npm install --no-save playwright @axe-core/playwright
       - run: npx playwright install --with-deps chromium
       - run: node --check assets/site.js
-      - run: python -m http.server 8080 > /tmp/server.log 2>&1 &
       - name: Browser audit
         run: |
+          python -m http.server 8080 >/tmp/server.log 2>&1 &
           mkdir -p audit
           cat > audit-test.cjs <<'JS'
           const {chromium}=require('playwright');
@@ -34,9 +34,11 @@ jobs:
             const browser=await chromium.launch();
             const report=[];
             for(const width of [${{ matrix.width }}]){
-              const page=await browser.newPage({viewport:{width,height:900}});
+              const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+              await page.route('**/*',r=>r.request().url().startsWith('http://localhost:8080')?r.continue():r.abort());
               for(const route of ['/','/empresa/','/servicios/','/materiales/']){
                 const errors=[];
+                try{
                 const fail=r=>{if(r.status()>=400&&r.url().startsWith('http://localhost:8080'))errors.push(r.status()+' '+r.url())};
                 const err=e=>errors.push(String(e));
                 page.on('response',fail);page.on('pageerror',err);
@@ -48,7 +50,10 @@ jobs:
                 const axe=await Promise.race([new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Accessibility audit timeout: '+route)),45000))]);
                 await page.screenshot({path:'audit/'+width+'-'+(route.replaceAll('/','')||'inicio')+'.png',fullPage:true,animations:'disabled',timeout:30000});
                 report.push({width,route,...info,errors,accessibility:axe.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)}))});
+                fs.writeFileSync('audit/report.json',JSON.stringify(report,null,2));
+                console.log(JSON.stringify(report.at(-1)));
                 page.off('response',fail);page.off('pageerror',err);
+                }catch(e){report.push({width,route,errors:[String(e)],broken:[],accessibility:[]});fs.writeFileSync('audit/report.json',JSON.stringify(report,null,2));console.error(route,e);page.removeAllListeners('response');page.removeAllListeners('pageerror');}
               }
               await page.close();
             }
@@ -56,9 +61,9 @@ jobs:
             fs.writeFileSync('audit/report.json',JSON.stringify(report,null,2));
             console.log(JSON.stringify(report));
             if(report.some(r=>r.overflow||r.broken.length||r.errors.length||!r.canonical||r.accessibility.length))process.exitCode=1;
-          })().catch(e=>{console.error(e);process.exitCode=1});
+          })().then(()=>process.exit(process.exitCode||0)).catch(e=>{console.error(e);process.exit(1)});
           JS
-          node audit-test.cjs
+          timeout 300s node audit-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
