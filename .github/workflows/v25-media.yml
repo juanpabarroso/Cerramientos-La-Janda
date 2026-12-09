@@ -1,0 +1,40 @@
+name: V25 media validation
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['scripts/prepare_media.py', '.github/workflows/v25-media.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==11.3.0
+      - run: python scripts/prepare_media.py
+      - name: Validate generated images
+        run: |
+          python - <<'PY'
+          import json
+          from PIL import Image
+          from pathlib import Path
+          rows=json.loads(Path('media-report.json').read_text())
+          assert rows
+          for row in rows:
+              with Image.open(row['variant']) as im:
+                  assert im.size==(row['width'],row['height'])
+                  im.verify()
+              assert Path(row['original']).stat().st_size==row['original_bytes']
+          print('Validated',len(rows),'candidates')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v25-media-candidates
+          path: |
+            assets/*w.webp
+            media-report.json
+          retention-days: 7
