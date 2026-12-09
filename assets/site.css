@@ -104,3 +104,6 @@ body>header .header-actions{display:flex;align-items:center;gap:14px;flex-shrink
 @media(prefers-reduced-motion:reduce){.sv-reel img{animation:none}}
 
 .map-choice{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.map-consent .map-choice button{font:inherit;min-height:44px;padding:10px 14px;border:1px solid currentColor;border-radius:4px;background:#f5f2e9;color:#11271e;cursor:pointer}.cookie-settings{font:inherit;color:inherit;background:transparent;border:0;text-decoration:underline;cursor:pointer;padding:6px}.legal-copy{max-width:850px;margin:auto;padding:40px 24px;line-height:1.75}.legal-copy h2{margin-top:2rem}.legal-copy a{overflow-wrap:anywhere;text-decoration:underline}.legal-copy nav{display:flex;flex-wrap:wrap;gap:16px}.legal-copy h1{font-size:clamp(2rem,5vw,3rem)}
+
+/* V25.2: unobtrusive return to top */
+.back-top-wrap{display:flex;justify-content:center;padding:20px 6%;background:#101914}.back-top{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 18px;border:1px solid #d7bb8866;border-radius:3px;color:#e1c697;font-size:13px;text-decoration:none}.back-top:hover,.back-top:focus-visible{background:#ffffff0b}.back-top span{font-size:19px;line-height:1}
