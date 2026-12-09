@@ -1,0 +1,49 @@
+name: V25.1 privacy regression
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-privacy.yml','assets/site.js','**/index.html','.htaccess']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium --with-deps
+      - run: |
+          python -m http.server 8080 >/tmp/server.log 2>&1 &
+          cat > privacy.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              const context=await browser.newContext();
+              const page=await context.newPage();
+              const external=[];
+              await page.route('**/*',r=>{if(r.request().url().startsWith('http://localhost:8080'))return r.continue();external.push(r.request().url());return r.fulfill({status:200,body:'Map test stub'});});
+              for(const route of ['/','/empresa/','/servicios/','/materiales/','/legal/']){
+                await page.goto('http://localhost:8080'+route,{waitUntil:'domcontentloaded'});
+                await page.waitForTimeout(500);
+                assert.equal(external.length,0,route);
+                assert.equal((await context.cookies()).length,0);
+              }
+              await page.goto('http://localhost:8080/',{waitUntil:'domcontentloaded'});
+              await page.locator('#reject-map').click();
+              assert.equal(external.length,0);
+              await page.locator('#load-map').click();
+              await page.waitForFunction(()=>document.querySelector('#google-map').src.includes('maps.google.com'));
+              await page.waitForTimeout(500);
+              assert(external.some(u=>u.startsWith('https://maps.google.com/')));
+              await page.locator('.cookie-settings').click();
+              assert.equal(await page.locator('#google-map').getAttribute('src'),null);
+              assert(await page.locator('#google-map').isHidden());
+              console.log('Privacy regression passed; third-party map simulated, real provider cookies not measured');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node privacy.cjs
