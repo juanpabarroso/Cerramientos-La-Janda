@@ -63,4 +63,4 @@ body>header .header-actions{display:flex;align-items:center;gap:14px;flex-shrink
 .moron-gallery #sv-dots button,.moron-gallery #sv-dots button[aria-current=true]{position:relative;flex:0 0 24px;width:24px;height:24px;padding:0;background:transparent;border:0;border-radius:0}
 .moron-gallery #sv-dots button::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:#ffffff80;pointer-events:none}
 .moron-gallery #sv-dots button[aria-current=true]::after{width:19px;border-radius:8px;background:#d7bb88}
-.moron-gallery .sv-reel>#sv-open{bottom:30px;height:calc(100% - 30px)}
+.moron-gallery .sv-reel>#sv-open{clip-path:inset(0 0 30px 0)}
