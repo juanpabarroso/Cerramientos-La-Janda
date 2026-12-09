@@ -41,6 +41,21 @@ jobs:
                 await page.waitForFunction(()=>document.querySelector('#sv-dialog').open);
                 await page.keyboard.press('Escape');
                 await page.waitForFunction(()=>!document.querySelector('#sv-dialog').open);
+                const tabs=page.locator('#sv-tabs button');
+                for(let n=0;n<await tabs.count();n++){
+                  if(n===4)continue;
+                  await tabs.nth(n).click();
+                  await page.waitForFunction(()=>{const p=document.querySelector('#sv-photo');return p.querySelector('.sv-placeholder')||[...p.querySelectorAll('img')].some(i=>i.complete&&i.naturalWidth>0)});
+                  if(await page.locator('#spec-next').isVisible()){
+                    const pause=page.locator('#spec-pause');
+                    if((await pause.getAttribute('aria-label'))?.includes('Pausar'))await pause.click();
+                    const old=await page.locator('#spec-caption').textContent();
+                    await page.locator('#spec-next').click();
+                    await page.waitForFunction(old=>document.querySelector('#spec-caption').textContent!==old,old,{timeout:15000});
+                    assert(await page.locator('#sv-photo img').evaluate(i=>i.complete&&i.naturalWidth>0));
+                  }
+                }
+                console.log('Specialty galleries passed at',width);
                 assert.deepEqual(errors,[]);
                 console.log('Gallery passed at',width);
                 await page.close();
