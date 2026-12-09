@@ -11,12 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: |
           echo 'a6cafb3c28bcb78b18a7260c68b7cf42a7f46c9b3d08331cc8c758095bdd1b11  assets/empresa-v252.mp4' | sha256sum -c -
           node --check assets/site.js
           ffprobe -v error -show_entries stream=codec_name,profile,pix_fmt,width,height -of json assets/empresa-v252.mp4
-          curl -fsSI https://www.cerramientoslajanda.com/assets/empresa-v252.mp4 || true
-          curl -fsS -H 'Range: bytes=0-1023' -D - -o /dev/null https://www.cerramientoslajanda.com/assets/empresa-v252.mp4 || true
+          curl --connect-timeout 15 --max-time 60 -fsSI https://www.cerramientoslajanda.com/assets/empresa-v252.mp4 || true
+          curl --connect-timeout 15 --max-time 60 -fsS -H 'Range: bytes=0-1023' -D - -o /dev/null https://www.cerramientoslajanda.com/assets/empresa-v252.mp4 || true
       - run: npm install --no-save playwright && npx playwright install chromium webkit firefox --with-deps
       - run: |
           python -m http.server 8765 >/tmp/clj-server.log 2>&1 &
