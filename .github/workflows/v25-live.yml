@@ -1,0 +1,79 @@
+name: V25.1 live deployment audit
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import pathlib, urllib.request, hashlib, concurrent.futures
+          base='https://www.cerramientoslajanda.com/'
+          paths=[pathlib.Path(x) for x in ['index.html','empresa/index.html','servicios/index.html','materiales/index.html','legal/index.html','robots.txt','sitemap.xml']]+[p for p in pathlib.Path('assets').rglob('*') if p.is_file()]
+          def check(p):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(base+p.as_posix(),headers={'Accept-Encoding':'identity','User-Agent':'CLJ deployment audit'}),timeout=45) as r:
+                      data=r.read()
+                  return str(p), hashlib.sha256(data).digest()==hashlib.sha256(p.read_bytes()).digest(),len(data)
+              except Exception as e: return str(p),False,str(e)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              results=list(pool.map(check,paths))
+          bad=[x for x in results if not x[1]]
+          print('Integrity:',len(results)-len(bad),'/',len(results),'matched')
+          for x in bad: print('MISMATCH',x)
+          with urllib.request.urlopen(base,timeout=30) as r:
+              for h in ['Content-Security-Policy','Strict-Transport-Security','X-Frame-Options','X-Content-Type-Options','Permissions-Policy','Referrer-Policy']:
+                  print(h,r.headers.get(h))
+                  if not r.headers.get(h): bad.append(h)
+          if bad: raise SystemExit(1)
+          PY
+      - if: always()
+        run: npm install --no-save playwright
+      - if: always()
+        run: npx playwright install chromium --with-deps
+      - if: always()
+        run: |
+          mkdir -p live-report
+          cat > live.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const b=await chromium.launch();let failed=false;
+            try{
+              for(const width of [390,768,1440]){
+                const c=await b.newContext({viewport:{width,height:900}});
+                await c.addInitScript(()=>{window.violations=[];document.addEventListener('securitypolicyviolation',e=>window.violations.push(e.violatedDirective+': '+e.blockedURI))});
+                const p=await c.newPage();
+                for(const route of ['/','/empresa/','/servicios/','/materiales/','/legal/']){
+                  const errors=[],external=[];
+                  const err=e=>errors.push(String(e)),req=r=>{if(!r.url().startsWith('https://www.cerramientoslajanda.com/')&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))external.push(r.url())};
+                  p.on('pageerror',err);p.on('request',req);
+                  try{
+                    const response=await p.goto('https://www.cerramientoslajanda.com'+route,{waitUntil:'domcontentloaded',timeout:45000});
+                    await p.waitForTimeout(1500);
+                    const result=await p.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth+1,csp:window.violations,broken:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.getClientRects().length).map(i=>i.src)}));
+                    console.log(JSON.stringify({width,route,status:response.status(),...result,errors,external,cookies:(await c.cookies()).map(x=>x.name)}));
+                    await p.screenshot({path:'live-report/'+width+'-'+(route.replaceAll('/','')||'inicio')+'.png',fullPage:true,timeout:45000});
+                    if(response.status()!==200||result.overflow||result.csp.length||result.broken.length||errors.length||external.length||(await c.cookies()).length)failed=true;
+                  }catch(e){console.error(width,route,e);failed=true}
+                  p.off('pageerror',err);p.off('request',req);
+                }
+                await c.close();
+              }
+            }finally{await b.close()}
+            if(failed)process.exit(1)
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node live.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-responsive-screenshots
+          path: live-report/
