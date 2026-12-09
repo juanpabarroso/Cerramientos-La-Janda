@@ -1,0 +1,37 @@
+name: V25 preview package
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/v25-delivery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate referenced assets and package preview
+        run: |
+          python - <<'PY'
+          import re,zipfile
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          pages=[Path('index.html'),*[Path(x)/'index.html' for x in ('empresa','servicios','materiales','legal')]]
+          missing=set()
+          for p in pages+[Path('assets/site.js'),Path('assets/site.css')]:
+              for asset in re.findall(r'assets/[a-zA-Z0-9_.-]+\.(?:webp|png|jpg|jpeg|mp4|css|js)',p.read_text()):
+                  if not Path(asset).is_file(): missing.add(asset)
+          assert not missing, sorted(missing)
+          ET.parse('sitemap.xml')
+          with zipfile.ZipFile('V25-preview.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in pages+[Path('robots.txt'),Path('sitemap.xml'),*Path('assets').rglob('*')]:
+                  if p.is_file(): z.write(p,str(p))
+              z.writestr('ABRIR-V25.txt','Para navegar correctamente, ejecuta python -m http.server 8000 en esta carpeta y abre http://localhost:8000/ en el navegador.')
+          print('Preview ZIP bytes:',Path('V25-preview.zip').stat().st_size)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cerramientos-La-Janda-V25-preview
+          path: V25-preview.zip
+          retention-days: 14
