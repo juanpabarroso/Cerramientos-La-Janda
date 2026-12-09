@@ -16,7 +16,7 @@
       ]
     },
     {
-      "source": "/assets/:file([a-f0-9]{16}(-[0-9]+w)?\\.(webp|png|mp4))",
+      "source": "/assets/:file([a-f0-9]{16}(-[0-9]+w|-crf22)?\\.(webp|png|jpg|mp4))",
       "headers": [
         {
           "key": "Cache-Control",
