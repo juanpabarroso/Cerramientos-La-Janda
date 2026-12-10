@@ -1,0 +1,32 @@
+name: Final live performance
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/final-live-performance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [inicio, empresa, servicios, materiales, legal]
+        device: [mobile, desktop]
+    steps:
+      - run: npm install --no-save lighthouse
+      - run: |
+          route="${{ matrix.route }}"
+          url="https://www.cerramientoslajanda.com/"
+          if [ "$route" != inicio ]; then url="$url$route/"; fi
+          export CHROME_PATH="$(which google-chrome)"
+          mkdir reports
+          args=()
+          if [ "${{ matrix.device }}" = desktop ]; then args+=(--preset=desktop); fi
+          npx lighthouse "$url" "${args[@]}" --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=reports/result.json --quiet
+          node -e 'const r=require("./reports/result.json");if(r.runtimeError)throw Error(JSON.stringify(r.runtimeError));console.log(JSON.stringify({url:r.finalDisplayedUrl,scores:Object.fromEntries(Object.entries(r.categories).map(([k,v])=>[k,v.score])),metrics:Object.fromEntries(["first-contentful-paint","largest-contentful-paint","speed-index","total-blocking-time","cumulative-layout-shift","total-byte-weight"].map(k=>[k,r.audits[k].numericValue]))}))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-${{ matrix.route }}-${{ matrix.device }}
+          path: reports/
