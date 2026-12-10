@@ -1,0 +1,27 @@
+name: Company H264 compatibility
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/company-h264.yml']
+permissions:
+  contents: read
+jobs:
+  remux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          mkdir output
+          ffmpeg -v error -i assets/empresa-v252.mp4 -map 0:v:0 -c:v copy -bsf:v h264_metadata=level=4.1 -an -movflags +faststart output/empresa-v256.mp4
+          ffprobe -v error -show_streams -show_format -of json output/empresa-v256.mp4
+          for f in assets/empresa-v252.mp4 output/empresa-v256.mp4; do
+            ffmpeg -v error -i "$f" -map 0:v:0 -f framemd5 "/tmp/$(basename "$f").md5"
+          done
+          diff /tmp/empresa-v252.mp4.md5 /tmp/empresa-v256.mp4.md5
+          echo 'PASS identical decoded frames'
+          sha256sum output/empresa-v256.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: empresa-v256-compatible
+          path: output/empresa-v256.mp4
