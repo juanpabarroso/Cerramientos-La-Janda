@@ -1,0 +1,35 @@
+name: Video diagnostic
+on:
+  push:
+    branches: [v25-optimizacion]
+    paths: ['.github/workflows/video-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          for f in assets/empresa-v252.mp4 assets/98896e7f7da566e4-crf22.mp4; do
+            echo "$f"
+            ffprobe -v error -show_streams -show_format -of json "$f"
+            curl -fsS -H 'Range: bytes=0-1' -H 'User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' -D - -o /tmp/range "https://www.cerramientoslajanda.com/$f"
+            wc -c /tmp/range
+          done
+          mkdir diagnostic
+          ffmpeg -v error -i assets/empresa-v252.mp4 -map 0:v:0 -c:v copy -an -movflags +faststart diagnostic/empresa-silent.mp4
+          for f in assets/empresa-v252.mp4 diagnostic/empresa-silent.mp4; do ffmpeg -v error -i "$f" -map 0:v:0 -c copy -f hash -hash sha256 -; done
+          cp assets/empresa-v252.mp4 diagnostic/original.mp4
+          cp assets/98896e7f7da566e4-crf22.mp4 diagnostic/mecajanda.mp4
+          cat > diagnostic/index.html <<'HTML'
+          <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Diagnóstico de vídeo</title><style>body{font:16px system-ui;margin:16px;background:#fff;color:#111}video{width:100%;max-width:640px;display:block;background:#ddd}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Prueba de reproducción</h1><p>Desplázate hasta cada vídeo. Copia el diagnóstico al terminar.</p><div id="tests"></div><pre id="log"></pre><script src="test.js"></script></html>
+          HTML
+          cat > diagnostic/test.js <<'JS'
+          const log=document.querySelector('#log');function out(s){log.textContent+=s+'\n'}out(navigator.userAgent);out('Movimiento reducido: '+matchMedia('(prefers-reduced-motion: reduce)').matches);for(const [name,src] of [['Original','original.mp4'],['Sin audio','empresa-silent.mp4'],['Mecajanda','mecajanda.mp4']]){const h=document.createElement('h2');h.textContent=name;const v=document.createElement('video');v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.loop=true;v.preload='metadata';v.setAttribute('muted','');v.setAttribute('playsinline','');const p=document.createElement('p');document.querySelector('#tests').append(h,v,p);for(const e of ['loadedmetadata','canplay','playing','pause','error','stalled'])v.addEventListener(e,()=>out(name+' '+e+' '+(v.error?.message||'')));const attempt=()=>{if(v.paused)v.play().catch(e=>out(name+' '+e.name+': '+e.message))};new IntersectionObserver(es=>{if(es[0].isIntersecting)attempt();else v.pause()}).observe(v);v.addEventListener('click',attempt);v.src=src;setInterval(()=>p.textContent='Tiempo '+v.currentTime.toFixed(2)+' | readyState '+v.readyState+' | paused '+v.paused,500)}
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-diagnostic
+          path: diagnostic/
